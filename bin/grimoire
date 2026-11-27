@@ -83,6 +83,40 @@ case ${1:-} in
     esac ;;
   launcher)
     exec rofi -show drun -theme "$config/rofi/grimoire.rasi" ;;
+  shortcuts)
+    entries=$(awk '
+      /^# shortcut: / { description = substr($0, 13); next }
+      /^[^#[:space:]]/ { keys = $0; next }
+      /^[[:space:]]+[^#[:space:]]/ && keys != "" {
+        gsub(/[{ }]/, "", keys)
+        count = split(keys, parts, /\+/)
+        label = ""
+        for (i = 1; i <= count; i++) {
+          key = parts[i]
+          if (key ~ /^[a-z](,[a-z])*$/) key = toupper(key)
+          if (key == "super") key = "Super"
+          if (key == "shift") key = "Shift"
+          if (key == "alt") key = "Alt"
+          if (key == "space") key = "Space"
+          if (key == "Return") key = "Enter"
+          if (key == "XF86AudioRaiseVolume") key = "Volume Up"
+          if (key == "XF86AudioLowerVolume") key = "Volume Down"
+          if (key == "XF86AudioMute") key = "Mute"
+          gsub(/,/, "/", key)
+          label = label (i > 1 ? " + " : "") key
+        }
+        if (description == "") {
+          description = $0
+          sub(/^[[:space:]]+/, "", description)
+        }
+        printf "%-25s  %s\n", label, description
+        keys = description = ""
+      }
+    ' "$config/sxhkd/sxhkdrc")
+    [[ -n $entries ]] || exit 0
+    exec rofi -dmenu -i -no-custom -p '✿  SHORTCUTS' \
+      -mesg 'Type to filter by key or action · Esc to close' \
+      -theme "$config/rofi/shortcuts.rasi" <<< "$entries" >/dev/null ;;
   power)
     selection=$(printf '%s\n' 'seal  /  lock' 'slumber  /  suspend' 'depart  /  log out' 'rebirth  /  reboot' 'banish  /  shut down' |
       rofi -dmenu -i -p 'Seal the grimoire' -theme "$config/rofi/power.rasi") || exit 0
@@ -169,6 +203,6 @@ case ${1:-} in
     fi
     notice 'Screenshot saved and copied' "$capture" ;;
   *)
-    printf 'Usage: %s {launcher|power|vpn|lock|visualizer|focus|wallpaper|screenshot|workspace|bars|effects}\n' "$0" >&2
+    printf 'Usage: %s {launcher|shortcuts|power|vpn|lock|visualizer|focus|wallpaper|screenshot|workspace|bars|effects}\n' "$0" >&2
     exit 2 ;;
 esac

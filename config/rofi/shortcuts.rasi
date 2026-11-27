@@ -1,0 +1,11 @@
+@import "grimoire.rasi"
+
+configuration { show-icons: false; }
+window { width: 660px; }
+mainbox { children: [ inputbar, message, listview ]; }
+entry { placeholder: "Search shortcuts…"; }
+message { padding: 10px 16px 0px; }
+textbox { text-color: @dim; }
+listview { lines: 11; scrollbar: true; }
+scrollbar { handle-color: @blood; handle-width: 3px; }
+element { children: [ element-text ]; padding: 6px 9px; }

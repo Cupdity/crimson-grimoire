@@ -31,6 +31,10 @@ The installer prints the path to the config backup. Keep the repo directory in p
 
 ## Controls
 
+Press **Super + K** to show the shortcut cheat sheet. Type any part of a key or action to filter the list, and press **Esc** to close it.
+
+If you already installed from a clone, run `git pull --ff-only` in that directory and log out and back in to load the updated bindings.
+
 | Input | Action |
 | --- | --- |
 | Left-click ✿ or Super + Space | Open the application launcher |
@@ -38,7 +42,8 @@ The installer prints the path to the config backup. Keep the repo directory in p
 | Super + Enter | Open Kitty with the grimoire briefing and two-line Zsh prompt |
 | Super + 1–5 | Switch to workspace I–V on the focused monitor |
 | Super + Shift + 1–5 | Move the focused window to that workspace |
-| Super + H/J/K/L | Focus a window by direction |
+| Super + K | Open the shortcut cheat sheet |
+| Super + H/J/L or Super + Up | Focus left/down/right or up |
 | Super + Shift + H/J/K/L | Swap windows by direction |
 | Super + F or Super + T | Toggle fullscreen or floating |
 | Click VPN or press Super + V | Toggle the configured VPN |
@@ -46,7 +51,7 @@ The installer prints the path to the config backup. Keep the repo directory in p
 | Super + Z | Toggle anti-magic focus mode, which disables window glow and fades by stopping Picom |
 | Super + W | Cycle between Fifth Leaf and Anti-Magic wallpapers |
 | Print or Super + Shift + Print | Save and copy a full screenshot or a selected area |
-| Super + Shift + L | Lock the session |
+| Super + Alt + L | Lock the session |
 | Super + Shift + R | Reload bspwm and the bars |
 
 Five workspaces are initialized per connected display at session start. Smaller displays get a compact bar. Wide bars show updates, CPU, RAM, CPU temperature, network transfer rate, volume, uptime, date and a clock. Add or rearrange your displays with XRandR, then reload bspwm with Super + Shift + R.

@@ -1,38 +1,93 @@
+# Put a '# shortcut: Description' comment above a binding to label it in the cheat sheet.
+
+# shortcut: Open the shortcut cheat sheet
+super + k
+    "$GRIMOIRE" shortcuts
+
+# shortcut: Open the application launcher
+super + space
+    "$GRIMOIRE" launcher
+
+# shortcut: Open the power menu
+super + Escape
+    "$GRIMOIRE" power
+
+# shortcut: Open Kitty terminal
 super + Return
     kitty
 
-super + {space,Escape,v,c,z,w}
-    "$GRIMOIRE" {launcher,power,vpn,visualizer,focus,wallpaper next}
-
-super + shift + l
+# shortcut: Lock the session
+super + alt + l
     loginctl lock-session
 
-Print
-    "$GRIMOIRE" screenshot
-
-super + shift + Print
-    "$GRIMOIRE" screenshot select
-
-super + shift + r
-    bspc wm -r
-
-super + shift + q
-    bspc node -c
-
-super + {h,j,k,l}
-    bspc node -f {west,south,north,east}
-
-super + shift + {h,j,k,l}
-    bspc node -s {west,south,north,east}
-
+# shortcut: Switch to workspace I-V
 super + {1-5}
     "$GRIMOIRE" workspace focus {1-5}
 
+# shortcut: Move window to workspace I-V
 super + shift + {1-5}
     "$GRIMOIRE" workspace move {1-5}
 
-super + {f,t}
-    bspc node -t {~fullscreen,~floating}
+# shortcut: Focus window left / down / right
+super + {h,j,l}
+    bspc node -f {west,south,east}
 
-XF86Audio{RaiseVolume,LowerVolume,Mute}
-    wpctl {set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+,set-volume @DEFAULT_AUDIO_SINK@ 5%-,set-mute @DEFAULT_AUDIO_SINK@ toggle}
+# shortcut: Focus window above
+super + Up
+    bspc node -f north
+
+# shortcut: Swap window left / down / up / right
+super + shift + {h,j,k,l}
+    bspc node -s {west,south,north,east}
+
+# shortcut: Toggle fullscreen
+super + f
+    bspc node -t '~fullscreen'
+
+# shortcut: Toggle floating
+super + t
+    bspc node -t '~floating'
+
+# shortcut: Close the focused window
+super + shift + q
+    bspc node -c
+
+# shortcut: Toggle VPN
+super + v
+    "$GRIMOIRE" vpn
+
+# shortcut: Open the audio visualizer
+super + c
+    "$GRIMOIRE" visualizer
+
+# shortcut: Toggle anti-magic focus mode
+super + z
+    "$GRIMOIRE" focus
+
+# shortcut: Cycle wallpapers
+super + w
+    "$GRIMOIRE" wallpaper next
+
+# shortcut: Save and copy a screenshot
+Print
+    "$GRIMOIRE" screenshot
+
+# shortcut: Save and copy a selected area
+super + shift + Print
+    "$GRIMOIRE" screenshot select
+
+# shortcut: Increase volume
+XF86AudioRaiseVolume
+    wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+
+
+# shortcut: Decrease volume
+XF86AudioLowerVolume
+    wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+
+# shortcut: Toggle mute
+XF86AudioMute
+    wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+
+# shortcut: Reload bspwm and the bars
+super + shift + r
+    bspc wm -r
