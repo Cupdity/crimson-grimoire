@@ -4,7 +4,14 @@ A Black Clover–inspired bspwm desktop for Arch Linux and X11. The theme pairs 
 
 ## Install on Arch Linux or BlackArch
 
-Download `crimson-grimoire.zip` from the [latest release](https://github.com/Cupdity/crimson-grimoire/releases/latest). Extract it to a directory you plan to keep, such as `~/crimson-grimoire`. The asset includes the installer, configurations, scripts, and both wallpapers.
+Clone the repository into a directory you plan to keep.
+
+```sh
+git clone https://github.com/Cupdity/crimson-grimoire.git
+cd crimson-grimoire
+```
+
+You can also download `crimson-grimoire.zip` from the [latest release](https://github.com/Cupdity/crimson-grimoire/releases/latest). Extract it to a directory you plan to keep, such as `~/crimson-grimoire`. The asset includes the installer, configurations, scripts, and both wallpapers.
 
 Try it in an Arch or BlackArch VM first. From the extracted directory, run these commands as your desktop user.
 

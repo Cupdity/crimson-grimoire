@@ -1,0 +1,3 @@
+# Copy to the crimson-grimoire subdirectory of XDG_CONFIG_HOME as settings.
+# VPN_UUID is a connection UUID printed by: nmcli -f NAME,UUID,TYPE connection show
+VPN_UUID=''

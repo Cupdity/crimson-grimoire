@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+realm=$( (source /etc/os-release && printf '%s' "$PRETTY_NAME") 2>/dev/null || uname -s)
+mana=$(awk '/MemTotal:/ {printf "%.1f GiB", $2/1048576}' /proc/meminfo)
+red=$'\e[38;2;251;66;89m'
+pale=$'\e[38;2;243;209;213m'
+grey=$'\e[38;2;183;125;138m'
+gold=$'\e[38;2;213;169;119m'
+reset=$'\e[0m'
+printf '\n'
+printf '  %s%s%s     %s// CRIMSON GRIMOIRE%s\n' "$red" '    ♥    ' "$reset" "$pale" "$reset"
+printf '  %s%s%s     %s%s%s\n' "$red" '  ♥   ♥  ' "$reset" "$gold" 'BLACK BULLS  /  ANTI-MAGIC' "$reset"
+printf '  %s%s%s     %s%-10s%s%s\n' "$red" '  ♥   ♥  ' "$reset" "$grey" sorcerer "$reset" "${USER:-$(id -un)}@$(hostname -s)"
+printf '  %s%s%s     %s%-10s%s%s\n' "$red" '   ╲│╱   ' "$reset" "$grey" realm "$reset" "$realm"
+printf '  %s%s%s     %s%-10s%s%s\n' "$red" '    │    ' "$reset" "$grey" mana "$reset" "$mana"
+printf '  %s     %s%-10s%s%s\n\n' '         ' "$grey" seal "$reset" "$(uname -r)"

@@ -1,0 +1,6 @@
+@import "grimoire.rasi"
+configuration { show-icons: false; }
+window { width: 380px; }
+listview { lines: 5; fixed-height: false; }
+element { children: [ element-text ]; }
+entry { placeholder: ""; }

@@ -1,0 +1,55 @@
+configuration {
+  show-icons: true;
+  display-drun: "✿  GRIMOIRE";
+}
+
+* {
+  font: "JetBrains Mono 11";
+  bg: #11090d;
+  ink: #f5dfe1;
+  dim: #b38691;
+  blood: #77172a;
+  red: #f44755;
+  background-color: transparent;
+  text-color: @ink;
+}
+
+window {
+  width: 480px;
+  location: center;
+  border: 2px solid;
+  border-color: @blood;
+  background-color: @bg;
+  children: [ mainbox ];
+}
+mainbox {
+  spacing: 0px;
+  children: [ inputbar, listview ];
+}
+inputbar {
+  padding: 16px;
+  spacing: 14px;
+  background-color: @blood;
+  children: [ prompt, entry ];
+}
+entry {
+  placeholder: "speak the spell…";
+  placeholder-color: #ecc0c7;
+  cursor: text;
+}
+prompt { text-color: #fff2f3; }
+listview {
+  lines: 7;
+  fixed-height: true;
+  padding: 10px;
+  spacing: 4px;
+  scrollbar: false;
+}
+element {
+  padding: 9px 12px;
+  spacing: 12px;
+  children: [ element-icon, element-text ];
+}
+element-icon { size: 19px; vertical-align: 0.5; }
+element-text { vertical-align: 0.5; }
+element selected { background-color: #351018; text-color: #ff6e82; }

@@ -1,0 +1,23 @@
+[general]
+framerate = 45
+autosens = 1
+bars = 48
+
+[input]
+method = pulse
+source = auto
+
+[output]
+method = ncurses
+channels = stereo
+
+[color]
+background = default
+foreground = red
+gradient = 1
+gradient_count = 5
+gradient_color_1 = '#290a13'
+gradient_color_2 = '#6c1428'
+gradient_color_3 = '#aa1930'
+gradient_color_4 = '#ee3652'
+gradient_color_5 = '#ff8290'

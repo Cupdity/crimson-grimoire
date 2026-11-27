@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+set -eu
+root=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd)
+config=${XDG_CONFIG_HOME:-"$HOME/.config"}
+state=${XDG_STATE_HOME:-"$HOME/.local/state"}/crimson-grimoire
+display=${DISPLAY:-none}
+runtime=${XDG_RUNTIME_DIR:-"$state"}/crimson-grimoire-${display//[^a-zA-Z0-9]/_}
+umask 077
+mkdir -p -- "$state" "$runtime"
+
+notice() { notify-send -a 'Crimson Grimoire' "$@" || true; }
+bar_pids=$runtime/polybar.pids
+
+stop_owned() {
+  local process=$1 file=$2 pid actual status attempt
+  [[ -f $file ]] || return 0
+  while IFS= read -r pid; do
+    [[ $pid =~ ^[0-9]+$ ]] || continue
+    read -r actual 2>/dev/null < "/proc/$pid/comm" || continue
+    if [[ $actual == "$process" ]]; then
+      kill "$pid" 2>/dev/null || true
+      for (( attempt=0; attempt<30; attempt++ )); do
+        if ! kill -0 "$pid" 2>/dev/null; then break; fi
+        # A dead child can remain visible until its parent reaps it.
+        read -r _ _ status _ 2>/dev/null < "/proc/$pid/stat" || break
+        [[ $status != Z ]] || break
+        sleep .03
+      done
+    fi
+  done < "$file"
+  rm -f -- "$file"
+}
+
+effects() {
+  stop_owned picom "$runtime/picom.pid"
+  if [[ ! -f $state/focus ]]; then
+    picom --config "$config/picom/picom.conf" 9>&- > "$runtime/picom.log" 2>&1 &
+    printf '%s\n' "$!" > "$runtime/picom.pid"
+  fi
+}
+
+case ${1:-} in
+  bars)
+    exec 9>"$runtime/bars.lock"
+    flock 9
+    stop_owned polybar "$bar_pids"
+    while IFS= read -r output; do
+      width=${output#*: }
+      width=${width%%x*}
+      monitor=${output%%:*}
+      [[ $width =~ ^[0-9]+$ ]] || continue
+      bar=grimoire
+      if (( width < 1700 )); then bar=compact; fi
+      if (( width < 800 )); then bar=narrow; fi
+      XDG_CONFIG_HOME="$config" MONITOR="$monitor" polybar -c "$config/polybar/config.ini" "$bar" 9>&- > "$runtime/polybar-${monitor//[^a-zA-Z0-9_-]/_}.log" 2>&1 &
+      printf '%s\n' "$!" >> "$bar_pids"
+    done < <(polybar --list-monitors)
+    ;;
+  effects)
+    exec 9>"$runtime/effects.lock"
+    flock 9
+    effects ;;
+  focus)
+    exec 9>"$runtime/effects.lock"
+    flock 9
+    if [[ -f $state/focus ]]; then
+      rm -- "$state/focus"
+      label='Devil magic restored'
+    else
+      touch "$state/focus"
+      label='Anti-magic focus enabled'
+    fi
+    effects
+    notice "$label" ;;
+  workspace)
+    [[ ${3:-} =~ ^[1-5]$ ]] || exit 2
+    desktop=$(bspc query -D -m focused | sed -n "${3}p")
+    [[ -n $desktop ]] || exit 1
+    case $2 in
+      focus) bspc desktop "$desktop" -f ;;
+      move) bspc node -d "$desktop" ;;
+      *) exit 2 ;;
+    esac ;;
+  launcher)
+    exec rofi -show drun -theme "$config/rofi/grimoire.rasi" ;;
+  power)
+    selection=$(printf '%s\n' 'seal  /  lock' 'slumber  /  suspend' 'depart  /  log out' 'rebirth  /  reboot' 'banish  /  shut down' |
+      rofi -dmenu -i -p 'Seal the grimoire' -theme "$config/rofi/power.rasi") || exit 0
+    case $selection in
+      'seal  /  lock') exec loginctl lock-session ;;
+      'slumber  /  suspend') exec systemctl suspend ;;
+      'depart  /  log out'|'rebirth  /  reboot'|'banish  /  shut down')
+        confirm=$(printf '%s\n' 'Cancel' 'Confirm' |
+          rofi -dmenu -p "${selection#* /  }?" -theme "$config/rofi/power.rasi") || exit 0
+        [[ $confirm == Confirm ]] || exit 0
+        case $selection in
+          depart*) exec bspc quit ;;
+          rebirth*) exec systemctl reboot ;;
+          banish*) exec systemctl poweroff ;;
+        esac ;;
+    esac ;;
+  lock)
+    image="$runtime/lock.png"
+    if ! (set -o pipefail; maim -u | magick png:- -set option:locksize '%wx%h' -resize '4%' -blur 0x1 -colorspace gray \
+        -fill '#a01433' -colorize 34 -brightness-contrast '-12x6' -scale '%[option:locksize]!' "PNG24:$image"); then
+      exec i3lock --nofork --color=17040a
+    fi
+    locker=i3lock
+    if command -v i3lock-color >/dev/null; then locker=i3lock-color; fi
+    if "$locker" --wrong-text=DENIED --version >/dev/null 2>&1; then
+      exec "$locker" --nofork --fill --image="$image" --inside-color=140609df \
+        --ring-color=9b2238ff --ringwrong-color=f73a52ff --insidewrong-color=410914ff \
+        --wrong-text=DENIED --wrong-color=ffe3e8ff --verif-text=VERIFYING --verif-color=ffe3e8ff
+    fi
+    # The stock locker crops extra pixels at the right and bottom of the image.
+    exec "$locker" --nofork --image="$image" ;;
+  vpn)
+    exec 9>"$runtime/vpn.lock"
+    flock -n 9 || exit 0
+    if ! command -v nmcli >/dev/null; then notice 'NetworkManager is unavailable'; exit 1; fi
+    VPN_UUID=
+    settings=$config/crimson-grimoire/settings
+    [[ ! -f $settings ]] || source "$settings"
+    list=$(nmcli -t -f UUID,TYPE connection show 2>/dev/null) ||
+      { notice 'NetworkManager is unavailable'; exit 1; }
+    if [[ -z $VPN_UUID ]]; then
+      mapfile -t profiles < <(awk -F: '$2=="vpn" || $2=="wireguard" {print $1}' <<< "$list")
+      if (( ${#profiles[@]} != 1 )); then
+        notice 'Select a VPN profile' 'Set VPN_UUID in crimson-grimoire/settings.'
+        exit 1
+      fi
+      VPN_UUID=${profiles[0]}
+    fi
+    if [[ ! $VPN_UUID =~ ^[0-9a-fA-F-]{36}$ ]]; then
+      notice 'Invalid VPN UUID' 'Copy the connection UUID printed by nmcli.'
+      exit 1
+    fi
+    vpn=$(nmcli -t -f UUID,TYPE connection show --active 2>/dev/null)
+    action=up
+    if grep -Eq "^$VPN_UUID:(vpn|wireguard)$" <<< "$vpn"; then action=down; fi
+    if ! nmcli --wait 30 connection "$action" uuid "$VPN_UUID"; then notice 'VPN toggle failed'; exit 1; fi
+    ;;
+  wallpaper)
+    exec 9>"$runtime/wallpaper.lock"
+    flock 9
+    shopt -s nullglob
+    walls=("$root"/wallpapers/*.{jpg,jpeg,png,webp})
+    [[ ${#walls[@]} -gt 0 ]] || exit 1
+    index=0
+    [[ ! -f $state/wallpaper ]] || read -r index < "$state/wallpaper"
+    if [[ ! $index =~ ^[0-9]{1,5}$ ]]; then index=0; fi
+    if [[ ${2:-} == next ]]; then index=$((10#$index + 1)); fi
+    index=$((10#$index % ${#walls[@]}))
+    feh --no-fehbg --bg-fill "${walls[$index]}"
+    printf '%s\n' "$index" > "$state/wallpaper" ;;
+  visualizer)
+    exec kitty --title 'Grimoire / Mana resonance' cava -p "$config/cava/config" ;;
+  screenshot)
+    pictures=$(xdg-user-dir PICTURES 2>/dev/null || true)
+    directory=${pictures:-"$HOME/Pictures"}/Screenshots
+    mkdir -p -- "$directory"
+    capture=$(mktemp --suffix=.png "$directory/crimson-$(date +%Y%m%d-%H%M%S)-XXXXXX")
+    args=(-u)
+    if [[ ${2:-} == select ]]; then args+=(-s); fi
+    if ! maim "${args[@]}" "$capture"; then rm -f -- "$capture"; exit 1; fi
+    if ! xclip -selection clipboard -t image/png -i "$capture"; then
+      notice 'Screenshot saved' "$capture"
+      exit 1
+    fi
+    notice 'Screenshot saved and copied' "$capture" ;;
+  *)
+    printf 'Usage: %s {launcher|power|vpn|lock|visualizer|focus|wallpaper|screenshot|workspace|bars|effects}\n' "$0" >&2
+    exit 2 ;;
+esac

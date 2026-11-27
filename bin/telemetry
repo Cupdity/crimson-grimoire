@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Short, read-only status values for Polybar."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+PROC = Path("/proc")
+SYS = Path("/sys")
+
+
+def command(*args, timeout=2):
+    result = subprocess.run(args, text=True, capture_output=True, timeout=timeout)
+    return result.stdout if result.returncode == 0 else ""
+
+
+def cpu_sample():
+    values = list(map(int, (PROC / "stat").read_text().splitlines()[0].split()[1:9]))
+    return sum(values), sum(values[3:5])
+
+
+def cpu():
+    start, idle_start = cpu_sample()
+    time.sleep(0.12)
+    end, idle_end = cpu_sample()
+    return f"CPU {round(100 * (1 - (idle_end - idle_start) / max(1, end - start)))}%"
+
+
+def ram():
+    values = {}
+    for line in (PROC / "meminfo").read_text().splitlines():
+        name, size, *_ = line.split()
+        values[name[:-1]] = int(size)
+    used = values["MemTotal"] - values["MemAvailable"]
+    return f"RAM {used / 1048576:.1f}G"
+
+
+def temperature():
+    preferred = {"x86_pkg_temp", "cpu-thermal", "cpu_thermal", "coretemp", "k10temp", "zenpower"}
+    candidates = []
+    for device in (SYS / "class/hwmon").glob("hwmon*"):
+        try:
+            name = (device / "name").read_text().strip()
+        except OSError:
+            continue
+        if name in preferred:
+            candidates.extend(device.glob("temp*_input"))
+    if not candidates:
+        for zone in (SYS / "class/thermal").glob("thermal_zone*"):
+            try:
+                if (zone / "type").read_text().strip() in preferred:
+                    candidates.append(zone / "temp")
+            except OSError:
+                continue
+    values = []
+    for path in candidates:
+        try:
+            millidegrees = int(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if 0 < millidegrees < 150_000:
+            values.append(millidegrees)
+    return f"{max(values) / 1000:.0f}°C" if values else "—°C"
+
+
+def network_device():
+    routes = []
+    for line in (PROC / "net/route").read_text().splitlines()[1:]:
+        dev, dest, _, flags, _, _, metric, *_ = line.split()
+        if dest == "00000000" and int(flags, 16) & 1:
+            routes.append((int(metric), dev))
+    if routes:
+        return min(routes)[1]
+    for line in (PROC / "net/ipv6_route").read_text().splitlines():
+        dest, prefix, _, _, _, metric, _, _, flags, dev = line.split()
+        if prefix == "00" and not int(dest, 16) and int(flags, 16) & 1 and dev != "lo":
+            routes.append((int(metric, 16), dev))
+    return min(routes)[1] if routes else None
+
+
+def network():
+    interface = network_device()
+    if interface is None:
+        return "NET —"
+    stats = SYS / "class/net" / interface / "statistics"
+
+    def counters():
+        return [int((stats / field).read_text()) for field in ("rx_bytes", "tx_bytes")]
+
+    start = time.monotonic()
+    before = counters()
+    time.sleep(0.20)
+    after = counters()
+    elapsed = time.monotonic() - start
+
+    def rate(delta):
+        kib = max(0, delta) / elapsed / 1024
+        return f"{kib / 1024:.1f}M" if kib >= 1024 else f"{kib:.0f}K"
+
+    return f"↓{rate(after[0] - before[0])} ↑{rate(after[1] - before[1])}"
+
+
+def vpn():
+    # nmcli's terse mode escapes literal colons and backslashes.
+    lines = command("nmcli", "-t", "--escape", "no", "-f", "TYPE,NAME", "connection", "show", "--active")
+    for line in lines.splitlines():
+        kind, _, name = line.partition(":")
+        if kind in {"vpn", "wireguard"}:
+            name = name.replace("%", "％")[:18]
+            return f"%{{B#48101c}}%{{F#ff6c7e}}%{{o#ff4b63}}%{{+o}}  VPN {name}  %{{-o}}%{{F-}}%{{B-}}"
+    return "%{F#a98189}%{B#241017}  VPN OFF  %{F-}%{B-}"
+
+
+def volume():
+    parts = command("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@").split()
+    if len(parts) < 2:
+        return "VOL —"
+    return "MUTE" if "[MUTED]" in parts else f"VOL {round(100 * float(parts[1]))}%"
+
+
+def uptime():
+    minutes = int(float((PROC / "uptime").read_text().split()[0])) // 60
+    hours, minutes = divmod(minutes, 60)
+    days, hours = divmod(hours, 24)
+    if days:
+        return f"UP {days}d{hours}h"
+    return f"UP {hours}h{minutes:02d}m" if hours else f"UP {minutes}m"
+
+
+def updates():
+    # checkupdates uses an isolated pacman database and never upgrades packages.
+    env = os.environ.copy()
+    runtime = Path(env.get("XDG_RUNTIME_DIR") or (Path.home() / ".cache")) / "crimson-updates"
+    runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
+    env["CHECKUPDATES_DB"] = str(runtime / "db")
+    import fcntl
+    with (runtime / "lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        result = subprocess.run(["checkupdates"], text=True, capture_output=True, timeout=90, env=env)
+    if result.returncode not in (0, 2):
+        return "UPD —"
+    return f"UPD {len(result.stdout.splitlines())}"
+
+
+READERS = {
+    "cpu": (cpu, "CPU —"), "ram": (ram, "RAM —"), "temp": (temperature, "—°C"),
+    "net": (network, "NET —"), "vpn": (vpn, "%{F#a98189}%{B#241017}  VPN OFF  %{F-}%{B-}"),
+    "volume": (volume, "VOL —"), "uptime": (uptime, "UP —"), "updates": (updates, "UPD —"),
+}
+
+
+def read(name):
+    handler, fallback = READERS[name]
+    try:
+        return handler()
+    except (OSError, ValueError, IndexError, KeyError, subprocess.SubprocessError):
+        return fallback
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or sys.argv[1] not in {*READERS, "stats"}:
+        sys.exit("Usage: telemetry {cpu|ram|temp|net|vpn|volume|uptime|updates|stats}")
+    metric = sys.argv[1]
+    print("   ".join(read(name) for name in ("cpu", "ram", "volume")) if metric == "stats" else read(metric))

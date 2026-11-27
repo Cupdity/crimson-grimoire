@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -eu
+config=${XDG_CONFIG_HOME:-"$HOME/.config"}
+root=$(cd -P -- "$(dirname -- "$(readlink -f -- "$0")")/../.." && pwd)
+
+# Give secondary outputs unique names while displaying only the Roman numeral.
+index=0
+while IFS= read -r monitor; do
+  index=$((index + 1))
+  current=$(bspc query -D -m "$monitor" --names | paste -sd' ')
+  names=(I II III IV V)
+  if (( index > 1 )); then names=("${names[@]/%/@$index}"); fi
+  if [[ $current != "${names[*]}" ]]; then
+    bspc monitor "$monitor" -d "${names[@]}"
+  fi
+done < <(bspc query -M)
+
+bspc config border_width 2
+bspc config window_gap 12
+bspc config split_ratio 0.52
+bspc config normal_border_color '#541521'
+bspc config active_border_color '#9b2639'
+bspc config focused_border_color '#f44755'
+bspc config presel_feedback_color '#c62239'
+bspc config gapless_monocle false
+bspc config borderless_monocle false
+
+if [[ ${1:-0} == 0 ]]; then
+  GRIMOIRE="$root/bin/grimoire" SXHKD_SHELL=/bin/sh sxhkd -c "$config/sxhkd/sxhkdrc" &
+  dunst -conf "$config/dunst/dunstrc" &
+  xss-lock --transfer-sleep-lock -- "$root/bin/grimoire" lock &
+fi
+
+xsetroot -cursor_name left_ptr || true
+"$root/bin/grimoire" wallpaper apply || echo "Crimson Grimoire could not set the wallpaper." >&2
+"$root/bin/grimoire" effects apply
+"$root/bin/grimoire" bars

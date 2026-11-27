@@ -1,0 +1,38 @@
+super + Return
+    kitty
+
+super + {space,Escape,v,c,z,w}
+    "$GRIMOIRE" {launcher,power,vpn,visualizer,focus,wallpaper next}
+
+super + shift + l
+    loginctl lock-session
+
+Print
+    "$GRIMOIRE" screenshot
+
+super + shift + Print
+    "$GRIMOIRE" screenshot select
+
+super + shift + r
+    bspc wm -r
+
+super + shift + q
+    bspc node -c
+
+super + {h,j,k,l}
+    bspc node -f {west,south,north,east}
+
+super + shift + {h,j,k,l}
+    bspc node -s {west,south,north,east}
+
+super + {1-5}
+    "$GRIMOIRE" workspace focus {1-5}
+
+super + shift + {1-5}
+    "$GRIMOIRE" workspace move {1-5}
+
+super + {f,t}
+    bspc node -t {~fullscreen,~floating}
+
+XF86Audio{RaiseVolume,LowerVolume,Mute}
+    wpctl {set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+,set-volume @DEFAULT_AUDIO_SINK@ 5%-,set-mute @DEFAULT_AUDIO_SINK@ toggle}
